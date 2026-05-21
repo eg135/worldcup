@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 FIFA Dünya Kupası Simülatörü</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b0204;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4c0519;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9f1239;
+        }
+        /* Özel Animasyonlar */
+        .fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Şampiyonluk Işıltı Animasyonu */
+        @keyframes gold-glow {
+            0%, 100% { box-shadow: 0 0 15px rgba(245, 158, 11, 0.2); }
+            50% { box-shadow: 0 0 35px rgba(245, 158, 11, 0.7); }
+        }
+        .champion-card {
+            animation: gold-glow 3s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-[#0b0305] text-slate-100 font-sans antialiased min-h-screen selection:bg-rose-700 selection:text-white">
+
+    <header class="border-b border-rose-950/40 bg-rose-950/20 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-gradient-to-br from-rose-800 to-rose-950 p-2.5 rounded-xl shadow-lg shadow-rose-900/10 border border-rose-800/20">
+                    <!-- YENİ ALTIN KUPA LOGOSU -->
+                    <svg class="w-6 h-6 text-amber-500" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M19 5h-2V3H7v2H5C3.9 5 3 5.9 3 7v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0 0 11 17.9V20H9v2h6v-2h-2v-2.1c2.14-.37 3.86-1.95 4.39-4.02C19.85 13.56 21 11.9 21 10V7c0-1.1-.9-2-2-2zM5 7h2v3H5V7zm14 3h-2V7h2v3z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black tracking-tight uppercase bg-gradient-to-r from-rose-400 via-rose-300 to-amber-400 bg-clip-text text-transparent">FIFA 2026</h1>
+                    <p class="text-xs text-rose-300/60 font-medium">DÜNYA KUPASI 2026 SİMÜLASYONU</p>
+                </div>
+            </div>
+            
+            <!-- HIZLI AKSİYONLAR VE MOD SEÇİMİ -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Tahmin Modu -->
+                <div class="bg-[#0e0407] p-1 rounded-lg border border-rose-950/50 flex items-center">
+                    <button id="btnModeScore" onclick="setPredictionMode('score')" class="px-3 py-1.5 rounded-md text-xs font-bold transition-all bg-rose-700 text-white">
+                        Skor Gir
+                    </button>
+                    <button id="btnModeWinner" onclick="setPredictionMode('winner')" class="px-3 py-1.5 rounded-md text-xs font-bold transition-all text-slate-400 hover:text-slate-200">
+                        Kazanan Seç
+                    </button>
+                </div>
+
+                <button onclick="quickSimulateGroups()" class="bg-rose-950/30 hover:bg-rose-900/40 border border-rose-900/30 text-rose-200 px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                    ⚡ Grupları Simüle Et
+                </button>
+                <button onclick="resetTournament()" class="bg-rose-950/40 hover:bg-rose-950 text-rose-400 border border-rose-900/50 px-3 py-2 rounded-lg text-xs font-semibold transition">
+                    Sıfırla
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        
+        <!-- SEKMELER (NAVIGASYON) -->
+        <div class="border-b border-rose-950/30 mb-6 flex gap-2 overflow-x-auto pb-px">
+            <button id="tabBtnGroups" onclick="switchTab('groups')" class="px-4 py-2.5 text-sm font-bold border-b-2 border-rose-600 text-rose-400 transition whitespace-nowrap">
+                Grup Aşaması
+            </button>
+            <button id="tabBtnWildcards" onclick="switchTab('wildcards')" class="px-4 py-2.5 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition whitespace-nowrap flex items-center gap-2">
+                En İyi Üçüncüler <span id="wildcardBadge" class="bg-rose-950 text-rose-400 px-1.5 py-0.5 rounded text-xxs font-mono border border-rose-900/20">0/8</span>
+            </button>
+            <button id="tabBtnBracket" onclick="switchTab('bracket')" class="px-4 py-2.5 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition whitespace-nowrap flex items-center gap-1.5">
+                Eleme Turları
+            </button>
+        </div>
+
+        <!-- SEKME 1: GRUP AŞAMASI PANELİ -->
+        <section id="tabGroups" class="space-y-10 fade-in">
+            <!-- GRUP NAVİGASYON HIZLI SEÇİM -->
+            <div class="flex gap-1.5 overflow-x-auto pb-2">
+                <button onclick="scrollToGroup('all')" class="bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition shadow-sm hover:bg-rose-600">Tüm Gruplar</button>
+                <div id="groupQuickNav" class="flex gap-1.5"></div>
+            </div>
+
+            <!-- DİNAMİK GRUP KARTLARI KONTEYNERI -->
+            <div id="groupsGrid" class="grid grid-cols-1 xl:grid-cols-2 gap-8"></div>
+        </section>
+
+        <!-- SEKME 2: EN İYİ ÜÇÜNCÜLER PANELİ -->
+        <section id="tabWildcards" class="hidden space-y-6 fade-in">
+            <div class="bg-rose-950/10 border border-rose-950/40 rounded-xl p-5 max-w-3xl mx-auto">
+                <h3 class="text-base font-bold text-rose-300 mb-2 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span> 2026 Statüsü: 3.lük Kontenjanı
+                </h3>
+                <p class="text-xs text-rose-200/60 leading-relaxed">
+                    48 takımlı yeni formatta, 12 grubun tamamı tamamlandıktan sonra tüm 3. sıradaki takımlar tek bir havuzda listelenir. Sırasıyla **Puan**, **Averaj** ve **Atılan Gol** kriterlerine göre en üstteki **8 takım** Son 32 turuna geçmeye hak kazanır.
+                </p>
+            </div>
+
+            <div class="bg-rose-950/5 border border-rose-950/30 rounded-xl overflow-hidden max-w-3xl mx-auto">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-rose-950/30 text-rose-300 font-semibold border-b border-rose-950/40">
+                                <th class="p-3 pl-4">Sıra</th>
+                                <th class="p-3">Grup</th>
+                                <th class="p-3">Takım</th>
+                                <th class="p-3 text-center">O</th>
+                                <th class="p-3 text-center">Puan</th>
+                                <th class="p-3 text-center">Av</th>
+                                <th class="p-3 text-center">AG</th>
+                                <th class="p-3 text-right pr-4">Durum</th>
+                            </tr>
+                        </thead>
+                        <tbody id="wildcardTableBody" class="divide-y divide-rose-950/20 font-medium">
+                            <!-- JS ile dolacak -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEKME 3: ELEME TURLARI (BRACKET) PANELİ -->
+        <section id="tabBracket" class="hidden space-y-6 fade-in">
+            
+            <div class="flex flex-col sm:flex-row justify-between items-center bg-rose-950/10 border border-rose-950/40 px-4 py-3 rounded-xl gap-3">
+                <div class="flex items-center gap-2 text-xs text-rose-200/70">
+                    <span class="inline-block w-2 h-2 rounded-full bg-rose-600 animate-pulse"></span>
+                    <span>Sayı girmek için üstten <strong>Skor Gir</strong>, doğrudan takıma tıklayıp turlatmak için <strong>Kazanan Seç</strong> moduna geçebilirsiniz.</span>
+                </div>
+                <button onclick="quickSimulateKnockouts()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 rounded-lg text-xs font-bold transition shadow-lg shadow-amber-500/10">
+                    ⚡ Kalan Maçları Simüle Et
+                </button>
+            </div>
+
+            <!-- SİMETRİK GENİŞ ELEME AĞACI -->
+            <div class="w-full overflow-x-auto pb-6">
+                <!-- Toplam genişlik koruması ile simetrik kolon yerleşimi -->
+                <div class="flex gap-4 min-w-[1600px] items-stretch py-4 px-2 select-none">
+                    
+                    <!-- ================= SOL KANAT ================= -->
+                    <!-- SOL: SON 32 (8 Maç) -->
+                    <div class="w-64 shrink-0 flex flex-col justify-between space-y-4">
+                        <h4 class="text-xxs font-black tracking-widest text-rose-400 uppercase text-center border-b border-rose-950/30 pb-2"> Son 32</h4>
+                        <div id="r32Left" class="space-y-3"></div>
+                    </div>
+
+                    <!-- SOL: SON 16 (4 Maç) -->
+                    <div class="w-60 shrink-0 flex flex-col justify-around py-8">
+                        <h4 class="text-xxs font-black tracking-widest text-rose-400/80 uppercase text-center border-b border-rose-950/20 pb-2 mb-4"> Son 16</h4>
+                        <div id="r16Left" class="space-y-12"></div>
+                    </div>
+
+                    <!-- SOL: ÇEYREK FİNAL (2 Maç) -->
+                    <div class="w-60 shrink-0 flex flex-col justify-around py-16">
+                        <h4 class="text-xxs font-black tracking-widest text-rose-400/70 uppercase text-center border-b border-rose-950/20 pb-2 mb-4"> Çeyrek Final</h4>
+                        <div id="qfLeft" class="space-y-28"></div>
+                    </div>
+
+                    <!-- SOL: YARI FİNAL (1 Maç) -->
+                    <div class="w-56 shrink-0 flex flex-col justify-center py-24">
+                        <h4 class="text-xxs font-black tracking-widest text-rose-400/60 uppercase text-center border-b border-rose-950/20 pb-2 mb-8"> Yarı Final</h4>
+                        <div id="sfLeft"></div>
+                    </div>
+
+
+                    <!-- ================= MERKEZ SÜTUN (BÜYÜK FİNAL & ŞAMPİYON) ================= -->
+                    <div class="w-80 shrink-0 flex flex-col justify-between py-2 border-l border-r border-rose-950/20 px-4 text-center">
+                        
+                        <!-- EN TEPEDE ŞAŞALI ŞAMPİYON PANELİ -->
+                        <div class="champion-card w-full text-center p-6 bg-gradient-to-b from-[#1c070e] to-[#0d0306] border-2 border-amber-500 rounded-3xl relative overflow-hidden my-4">
+                            <!-- Altın Işıltı Arka Planı -->
+                            <div class="absolute -top-12 left-1/2 -translate-x-1/2 w-40 h-40 bg-amber-500/10 blur-3xl rounded-full"></div>
+                            
+                            <div class="relative z-10 flex flex-col items-center">
+                                <!-- KAZANAN / ŞAMPİYON Yazısı -->
+                                <h5 class="text-xs font-black tracking-[0.25em] text-amber-500 uppercase mb-4">KAZANAN</h5>
+                                
+                                <!-- Kupa Resmi Alanı -->
+                                <div class="w-28 h-28 mb-3 flex items-center justify-center relative">
+                                    <img id="trophyImage" src="kupa.webp" alt="Dünya Kupası" 
+                                         class="w-full h-full object-contain filter drop-shadow-[0_0_15px_rgba(245,158,11,0.5)]"
+                                         onerror="this.onerror=null; this.src='https://cdn-icons-png.flaticon.com/512/861/861501.png';">
+                                </div>
+                                
+                                <div id="championDisplay" class="text-lg font-black text-amber-100 tracking-wide uppercase drop-shadow flex items-center justify-center gap-2">-</div>
+                            </div>
+                        </div>
+
+                        <!-- MERKEZ: BÜYÜK FİNAL -->
+                        <div class="my-auto">
+                            <h4 class="text-xs font-black tracking-widest text-amber-500 uppercase text-center border-b border-rose-950/40 pb-2 mb-4">BÜYÜK FİNAL</h4>
+                            <div id="finalMatch"></div>
+                        </div>
+
+                        <!-- MERKEZ: 3.LÜK MAÇI -->
+                        <div class="mt-auto pt-6 border-t border-rose-950/20">
+                            <h4 class="text-xxs font-black tracking-widest text-rose-400 uppercase text-center pb-1.5 mb-2">3.LÜK PLAY-OFF MAÇI</h4>
+                            <div id="thirdMatch"></div>
+                            <div id="thirdPlaceWinnerDisplay" class="text-center text-xs font-bold text-amber-400/80 mt-2 flex items-center justify-center gap-1.5"></div>
+                        </div>
+
+                    </div>
+
+
+                    <!-- ================= SAĞ KANAT ================= -->
+                    <!-- SAĞ: YARI FİNAL (1 Maç) -->
+                    <div class="w-56 shrink-0 flex flex-col justify-center py-24">
+                        <h4 class="text-xxs font-black tracking-widest text-rose-400/60 uppercase text-center border-b border-rose-950/20 pb-2 mb-8"> Yarı Final</h4>
+                        <div id="sfRight"></div>
+                    </div>
+
+                    <!-- SAĞ: ÇEYREK FİNAL (2 Maç) -->
+                    <div class="w-60 shrink-0 flex flex-col justify-around py-16">
+                        <h4 class="text-xxs font-black tracking-widest text-rose-400/70 uppercase text-center border-b border-rose-950/20 pb-2 mb-4"> Çeyrek Final</h4>
+                        <div id="qfRight" class="space-y-28"></div>
+                    </div>
+
+                    <!-- SAĞ: SON 16 (4 Maç) -->
+                    <div class="w-60 shrink-0 flex flex-col justify-around py-8">
+                        <h4 class="text-xxs font-black tracking-widest text-rose-400/80 uppercase text-center border-b border-rose-950/20 pb-2 mb-4"> Son 16</h4>
+                        <div id="r16Right" class="space-y-12"></div>
+                    </div>
+
+                    <!-- SAĞ: SON 32 (8 Maç) -->
+                    <div class="w-64 shrink-0 flex flex-col justify-between space-y-4">
+                        <h4 class="text-xxs font-black tracking-widest text-rose-400 uppercase text-center border-b border-rose-950/30 pb-2"> Son 32</h4>
+                        <div id="r32Right" class="space-y-3"></div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="max-w-7xl mx-auto px-4 py-8 mt-12 border-t border-rose-950/20 text-center text-xs text-rose-400/40 font-medium">
+        2026 FIFA World Cup™ - 48 Takımlı Yeni Format Simetrik Tahmin Şeması. Tüm Hakları Saklıdır.
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC ENGINE -->
+    <script>
+        // 1. DATA YAPISI VE ORİJİNAL GERÇEK TAKIM LİSTELERİ (FlagCDN ve İki Karakterli ISO Kodları ile)
+        const INITIAL_GROUPS = {
+            A: { name: "A Grubu", teams: [ { id: "MEX", name: "Meksika", flag: "mx", rating: 82 }, { id: "RSA", name: "Güney Afrika", flag: "za", rating: 73 }, { id: "KOR", name: "Güney Kore", flag: "kr", rating: 78 }, { id: "CZE", name: "Çekya", flag: "cz", rating: 77 } ] },
+            B: { name: "B Grubu", teams: [ { id: "ENG", name: "İngiltere", flag: "gb-eng", rating: 91 }, { id: "PER", name: "Peru", flag: "pe", rating: 75 }, { id: "NGA", name: "Nijerya", flag: "ng", rating: 79 }, { id: "UZB", name: "Özbekistan", flag: "uz", rating: 72 } ] },
+            C: { name: "C Grubu", teams: [ { id: "ARG", name: "Arjantin", flag: "ar", rating: 93 }, { id: "MAR", name: "Fas", flag: "ma", rating: 84 }, { id: "NZL", name: "Yeni Zelanda", flag: "nz", rating: 68 }, { id: "SCO", name: "İskoçya", flag: "gb-sct", rating: 76 } ] },
+            D: { name: "D Grubu", teams: [ { id: "USA", name: "ABD", flag: "us", rating: 83 }, { id: "PAR", name: "Paraguay", flag: "py", rating: 75 }, { id: "AUS", name: "Avustralya", flag: "au", rating: 76 }, { id: "TUR", name: "Türkiye", flag: "tr", rating: 82 } ] },
+            E: { name: "E Grubu", teams: [ { id: "BRA", name: "Brezilya", flag: "br", rating: 90 }, { id: "MLI", name: "Mali", flag: "ml", rating: 74 }, { id: "KSA", name: "Suudi Arabistan", flag: "sa", rating: 73 }, { id: "UKR", name: "Ukrayna", flag: "ua", rating: 79 } ] },
+            F: { name: "F Grubu", teams: [ { id: "POR", name: "Portekiz", flag: "pt", rating: 89 }, { id: "ECU", name: "Ekvador", flag: "ec", rating: 80 }, { id: "TUN", name: "Tunus", flag: "tn", rating: 73 }, { id: "IRQ", name: "Irak", flag: "iq", rating: 70 } ] },
+            G: { name: "G Grubu", teams: [ { id: "ESP", name: "İspanya", flag: "es", rating: 92 }, { id: "CMR", name: "Kamerun", flag: "cm", rating: 75 }, { id: "JPN", name: "Japonya", flag: "jp", rating: 81 }, { id: "PAN", name: "Panama", flag: "pa", rating: 71 } ] },
+            H: { name: "H Grubu", teams: [ { id: "FRA", name: "Fransa", flag: "fr", rating: 92 }, { id: "CHI", name: "Şili", flag: "cl", rating: 76 }, { id: "EGY", name: "Mısır", flag: "eg", rating: 77 }, { id: "JAM", name: "Jamaika", flag: "jm", rating: 72 } ] },
+            I: { name: "I Grubu", teams: [ { id: "ITA", name: "İtalya", flag: "it", rating: 86 }, { id: "SEN", name: "Senegal", flag: "sn", rating: 80 }, { id: "HON", name: "Honduras", flag: "hn", rating: 69 }, { id: "NOR", name: "Norveç", flag: "no", rating: 81 } ] },
+            J: { name: "J Grubu", teams: [ { id: "GER", name: "Almanya", flag: "de", rating: 89 }, { id: "ALG", name: "Cezayir", flag: "dz", rating: 76 }, { id: "CAN", name: "Kanada", flag: "ca", rating: 78 }, { id: "OMA", name: "Umman", flag: "om", rating: 68 } ] },
+            K: { name: "K Grubu", teams: [ { id: "BEL", name: "Belçika", flag: "be", rating: 85 }, { id: "COL", name: "Kolombiya", flag: "co", rating: 83 }, { id: "GHA", name: "Gana", flag: "gh", rating: 75 }, { id: "UAE", name: "BAE", flag: "ae", rating: 70 } ] },
+            L: { name: "L Grubu", teams: [ { id: "NED", name: "Hollanda", flag: "nl", rating: 87 }, { id: "URU", name: "Uruguay", flag: "uy", rating: 84 }, { id: "CRC", name: "Kosta Rika", flag: "cr", rating: 72 }, { id: "QAT", name: "Katar", flag: "qa", rating: 71 } ] }
+        };
+
+        // KÜRESEL DURUM DEĞİŞKENLERİ
+        let state = {
+            predictionMode: 'score', // 'score' veya 'winner'
+            groups: JSON.parse(JSON.stringify(INITIAL_GROUPS)),
+            fixtures: {},
+            standings: {},
+            wildcards: [],
+            knockouts: {
+                r32: Array(16).fill(null).map(() => ({ home: null, away: null, homeScore: null, awayScore: null, penWinner: null })),
+                r16: Array(8).fill(null).map(() => ({ home: null, away: null, homeScore: null, awayScore: null, penWinner: null })),
+                qf: Array(4).fill(null).map(() => ({ home: null, away: null, homeScore: null, awayScore: null, penWinner: null })),
+                sf: Array(2).fill(null).map(() => ({ home: null, away: null, homeScore: null, awayScore: null, penWinner: null })),
+                f: { home: null, away: null, homeScore: null, awayScore: null, penWinner: null },
+                third: { home: null, away: null, homeScore: null, awayScore: null, penWinner: null },
+                champion: null,
+                thirdWinner: null
+            }
+        };
+
+        // 2. INITIALIZE / BAŞLANGIÇ KURULUMU
+        function initApp() {
+            // Fikstürleri Oluştur
+            for (let gKey in state.groups) {
+                const teams = state.groups[gKey].teams;
+                state.fixtures[gKey] = [
+                    { id: `${gKey}1`, home: teams[0].id, away: teams[1].id, homeScore: '', awayScore: '' },
+                    { id: `${gKey}2`, home: teams[2].id, away: teams[3].id, homeScore: '', awayScore: '' },
+                    { id: `${gKey}3`, home: teams[0].id, away: teams[2].id, homeScore: '', awayScore: '' },
+                    { id: `${gKey}4`, home: teams[1].id, away: teams[3].id, homeScore: '', awayScore: '' },
+                    { id: `${gKey}5`, home: teams[3].id, away: teams[0].id, homeScore: '', awayScore: '' },
+                    { id: `${gKey}6`, home: teams[1].id, away: teams[2].id, homeScore: '', awayScore: '' }
+                ];
+            }
+            
+            buildQuickNav();
+            recalculateEverything();
+            switchTab('groups');
+        }
+
+        // TAHMİN MODUNU DEĞİŞTİRME
+        function setPredictionMode(mode) {
+            state.predictionMode = mode;
+            
+            const btnScore = document.getElementById('btnModeScore');
+            const btnWinner = document.getElementById('btnModeWinner');
+
+            if(mode === 'score') {
+                btnScore.className = "px-3 py-1.5 rounded-md text-xs font-bold transition-all bg-rose-700 text-white";
+                btnWinner.className = "px-3 py-1.5 rounded-md text-xs font-bold transition-all text-slate-400 hover:text-slate-200";
+            } else {
+                btnWinner.className = "px-3 py-1.5 rounded-md text-xs font-bold transition-all bg-rose-700 text-white";
+                btnScore.className = "px-3 py-1.5 rounded-md text-xs font-bold transition-all text-slate-400 hover:text-slate-200";
+            }
+
+            renderGroups();
+            renderKnockouts();
+        }
+
+        // 3. MATEMATİKSEL HESAPLAMALAR
+        function recalculateEverything() {
+            calculateGroupStandings();
+            calculateWildcards();
+            mapGroupToKnockoutR32();
+            calculateAllKnockoutTurs();
+        }
+
+        function calculateGroupStandings() {
+            for (let gKey in state.groups) {
+                let standings = {};
+                state.groups[gKey].teams.forEach(t => {
+                    standings[t.id] = { id: t.id, name: t.name, flag: t.flag, p: 0, gd: 0, gs: 0, mp: 0 };
+                });
+
+                state.fixtures[gKey].forEach(m => {
+                    if (m.homeScore !== '' && m.awayScore !== '') {
+                        let hs = parseInt(m.homeScore);
+                        let as = parseInt(m.awayScore);
+                        
+                        standings[m.home].mp += 1;
+                        standings[m.away].mp += 1;
+                        standings[m.home].gs += hs;
+                        standings[m.away].gs += as;
+                        standings[m.home].gd += (hs - as);
+                        standings[m.away].gd += (as - hs);
+
+                        if (hs > as) standings[m.home].p += 3;
+                        else if (as > hs) standings[m.away].p += 3;
+                        else {
+                            standings[m.home].p += 1;
+                            standings[m.away].p += 1;
+                        }
+                    }
+                });
+
+                state.standings[gKey] = Object.values(standings).sort((a, b) => {
+                    if (b.p !== a.p) return b.p - a.p;
+                    if (b.gd !== a.gd) return b.gd - a.gd;
+                    return b.gs - a.gs;
+                });
+            }
+        }
+
+        function calculateWildcards() {
+            let pool = [];
+            for (let gKey in state.standings) {
+                let thirdPlaceTeam = state.standings[gKey][2];
+                if (thirdPlaceTeam) {
+                    pool.push({ ...thirdPlaceTeam, group: gKey });
+                }
+            }
+            pool.sort((a, b) => {
+                if (b.p !== a.p) return b.p - a.p;
+                if (b.gd !== a.gd) return b.gd - a.gd;
+                return b.gs - a.gs;
+            });
+
+            state.wildcards = pool;
+
+            let readyCount = pool.filter(t => t.mp > 0).length;
+            document.getElementById('wildcardBadge').innerText = `${readyCount}/12`;
+        }
+
+        function mapGroupToKnockoutR32() {
+            const getTop = (g, index) => state.standings[g] && state.standings[g][index] ? state.standings[g][index] : null;
+            const advancedWildcards = state.wildcards.slice(0, 8).map(w => w.id);
+            const getWc = (rankIndex) => state.wildcards[rankIndex] && advancedWildcards.includes(state.wildcards[rankIndex].id) ? state.wildcards[rankIndex] : null;
+
+            let r32_mapping = [
+                // Sol Kanat Eşleşmeleri (M1 - M8)
+                { home: getTop('A', 0), away: getWc(0) }, // M1
+                { home: getTop('B', 1), away: getTop('F', 1) }, // M2
+                { home: getTop('E', 0), away: getTop('D', 1) }, // M3
+                { home: getTop('F', 0), away: getWc(1) }, // M4
+                { home: getTop('C', 0), away: getWc(2) }, // M5
+                { home: getTop('D', 0), away: getTop('H', 1) }, // M6
+                { home: getTop('G', 0), away: getTop('I', 1) }, // M7
+                { home: getTop('H', 0), away: getWc(3) }, // M8
+
+                // Sağ Kanat Eşleşmeleri (M9 - M16)
+                { home: getTop('B', 0), away: getWc(4) }, // M9
+                { home: getTop('A', 1), away: getTop('E', 1) }, // M10
+                { home: getTop('I', 0), away: getWc(5) }, // M11
+                { home: getTop('C', 1), away: getTop('G', 1) }, // M12
+                { home: getTop('J', 0), away: getWc(6) }, // M13
+                { home: getTop('K', 0), away: getTop('L', 1) }, // M14
+                { home: getTop('L', 0), away: getWc(7) }, // M15
+                { home: getTop('J', 1), away: getTop('K', 1) }  // M16
+            ];
+
+            r32_mapping.forEach((match, idx) => {
+                state.knockouts.r32[idx].home = match.home;
+                state.knockouts.r32[idx].away = match.away;
+            });
+        }
+
+        function calculateAllKnockoutTurs() {
+            const k = state.knockouts;
+
+            const resolveWinner = (match) => {
+                if (!match || !match.home || !match.away) return null;
+                if (match.homeScore === null || match.awayScore === null || match.homeScore === '' || match.awayScore === '') return null;
+                
+                let hs = parseInt(match.homeScore);
+                let as = parseInt(match.awayScore);
+                
+                if (hs > as) return match.home;
+                if (as > hs) return match.away;
+                
+                if (match.penWinner === 'home') return match.home;
+                if (match.penWinner === 'away') return match.away;
+                return null; 
+            };
+
+            const resolveLoser = (match) => {
+                if (!match || !match.home || !match.away) return null;
+                if (match.homeScore === null || match.awayScore === null || match.homeScore === '' || match.awayScore === '') return null;
+                
+                let hs = parseInt(match.homeScore);
+                let as = parseInt(match.awayScore);
+                
+                if (hs > as) return match.away;
+                if (as > hs) return match.home;
+                
+                if (match.penWinner === 'home') return match.away;
+                if (match.penWinner === 'away') return match.home;
+                return null; 
+            };
+
+            // 1. Son 32 -> Son 16
+            for (let i = 0; i < 8; i++) {
+                k.r16[i].home = resolveWinner(k.r32[i * 2]);
+                k.r16[i].away = resolveWinner(k.r32[i * 2 + 1]);
+            }
+
+            // 2. Son 16 -> Çeyrek Final
+            for (let i = 0; i < 4; i++) {
+                k.qf[i].home = resolveWinner(k.r16[i * 2]);
+                k.qf[i].away = resolveWinner(k.r16[i * 2 + 1]);
+            }
+
+            // 3. Çeyrek -> Yarı Final
+            for (let i = 0; i < 2; i++) {
+                k.sf[i].home = resolveWinner(k.qf[i * 2]);
+                k.sf[i].away = resolveWinner(k.qf[i * 2 + 1]);
+            }
+
+            // Yarı Final Mağlubiyetleri -> 3.lük Playoff Maçı
+            k.third.home = resolveLoser(k.sf[0]);
+            k.third.away = resolveLoser(k.sf[1]);
+
+            // Yarı Final Galibiyetleri -> Büyük Final
+            k.f.home = resolveWinner(k.sf[0]);
+            k.f.away = resolveWinner(k.sf[1]);
+
+            // Dünya Şampiyonu
+            let champ = resolveWinner(k.f);
+            k.champion = champ ? `<img src="https://flagcdn.com/w80/${champ.flag}.png" class="w-8 h-5.5 object-cover rounded shadow inline-block border border-rose-950/20 align-middle mr-2" alt=""> <span class="align-middle">${champ.name}</span>` : "-";
+            document.getElementById('championDisplay').innerHTML = k.champion;
+
+            // 3.lük Kazananı
+            let thirdPlacer = resolveWinner(k.third);
+            k.thirdWinner = thirdPlacer ? `3.lük Sahibi: <img src="https://flagcdn.com/w40/${thirdPlacer.flag}.png" class="w-5 h-3.5 object-cover rounded shadow-xs inline-block mx-1.5 border border-rose-950/20" alt=""> ${thirdPlacer.name}` : "";
+            document.getElementById('thirdPlaceWinnerDisplay').innerHTML = k.thirdWinner;
+        }
+
+        // 4. MAÇ SKOR DEĞİŞİKLİKLERİNİN KAYDEDİLMESİ
+        function handleScoreChange(groupKey, fixtureId, side, value) {
+            let match = state.fixtures[groupKey].find(f => f.id === fixtureId);
+            if (match) {
+                if (value === '') {
+                    match[side + 'Score'] = '';
+                } else {
+                    match[side + 'Score'] = parseInt(value) || 0;
+                }
+                recalculateEverything();
+                renderGroupTablesOnly(); 
+                renderKnockouts();
+                renderWildcardTable();
+            }
+        }
+
+        // KAZANAN SEÇİM BUTONLARINA TIKLANDIĞINDA
+        function handleWinnerSelect(groupKey, fixtureId, choice) {
+            let match = state.fixtures[groupKey].find(f => f.id === fixtureId);
+            if (!match) return;
+
+            if (choice === '1') {
+                match.homeScore = 2;
+                match.awayScore = 0;
+            } else if (choice === 'X') {
+                match.homeScore = 1;
+                match.awayScore = 1;
+            } else if (choice === '2') {
+                match.homeScore = 0;
+                match.awayScore = 2;
+            }
+
+            recalculateEverything();
+            renderGroups(); 
+            renderKnockouts();
+            renderWildcardTable();
+        }
+
+        // ELEME TURLARINDA SKOR VE KAZANAN SEÇİMİ
+        function handleKnockoutScoreChange(stage, index, side, value) {
+            let match;
+            if (stage === 'f') match = state.knockouts.f;
+            else if (stage === 'third') match = state.knockouts.third;
+            else match = state.knockouts[stage][index];
+
+            if (match) {
+                if (value === '') match[side + 'Score'] = null;
+                else match[side + 'Score'] = parseInt(value) || 0;
+                
+                if (match.homeScore !== null && match.awayScore !== null && match.homeScore !== match.awayScore) {
+                    match.penWinner = null;
+                }
+                
+                recalculateEverything();
+                renderKnockouts();
+            }
+        }
+
+        function selectKnockoutWinnerDirect(stage, index, winningSide) {
+            let match;
+            if (stage === 'f') match = state.knockouts.f;
+            else if (stage === 'third') match = state.knockouts.third;
+            else match = state.knockouts[stage][index];
+
+            if (!match || !match.home || !match.away) return;
+
+            if (state.predictionMode === 'winner') {
+                if (winningSide === 'home') {
+                    match.homeScore = 1;
+                    match.awayScore = 0;
+                    match.penWinner = null;
+                } else {
+                    match.homeScore = 0;
+                    match.awayScore = 1;
+                    match.penWinner = null;
+                }
+            } else {
+                if (match.homeScore !== null && match.awayScore !== null && match.homeScore === match.awayScore) {
+                    match.penWinner = winningSide;
+                }
+            }
+            recalculateEverything();
+            renderKnockouts();
+        }
+
+        // 5. OYNATMA VE OTOMATİK SİMÜLASYON MOTORLARI
+        function quickSimulateGroups() {
+            for (let gKey in state.fixtures) {
+                state.fixtures[gKey].forEach(m => {
+                    let homeTeam = state.groups[gKey].teams.find(t => t.id === m.home);
+                    let awayTeam = state.groups[gKey].teams.find(t => t.id === m.away);
+                    
+                    let diff = (homeTeam.rating - awayTeam.rating) / 10; 
+                    let homeGoal = Math.max(0, Math.floor(Math.random() * 3.5 + (diff > 0 ? diff * 0.4 : 0)));
+                    let awayGoal = Math.max(0, Math.floor(Math.random() * 3.5 + (diff < 0 ? Math.abs(diff) * 0.4 : 0)));
+
+                    m.homeScore = homeGoal;
+                    m.awayScore = awayGoal;
+                });
+            }
+            recalculateEverything();
+            renderGroups();
+            renderWildcardTable();
+            renderKnockouts();
+        }
+
+        function quickSimulateKnockouts() {
+            const stages = ['r32', 'r16', 'qf', 'sf', 'third', 'f'];
+            
+            stages.forEach(stage => {
+                const runSim = (m) => {
+                    if (m && m.home && m.away && (m.homeScore === null || m.awayScore === null)) {
+                        let diff = (m.home.rating - m.away.rating) / 10;
+                        m.homeScore = Math.max(0, Math.floor(Math.random() * 3 + (diff > 0 ? 0.5 : 0)));
+                        m.awayScore = Math.max(0, Math.floor(Math.random() * 3 + (diff < 0 ? 0.5 : 0)));
+                        if (m.homeScore === m.awayScore) {
+                            m.penWinner = Math.random() > 0.5 ? 'home' : 'away';
+                        }
+                    }
+                };
+
+                if (stage === 'f') runSim(state.knockouts.f);
+                else if (stage === 'third') runSim(state.knockouts.third);
+                else {
+                    state.knockouts[stage].forEach(m => runSim(m));
+                }
+                calculateAllKnockoutTurs();
+            });
+            recalculateEverything();
+            renderKnockouts();
+        }
+
+        function resetTournament() {
+            state.groups = JSON.parse(JSON.stringify(INITIAL_GROUPS));
+            state.knockouts = {
+                r32: Array(16).fill(null).map(() => ({ home: null, away: null, homeScore: null, awayScore: null, penWinner: null })),
+                r16: Array(8).fill(null).map(() => ({ home: null, away: null, homeScore: null, awayScore: null, penWinner: null })),
+                qf: Array(4).fill(null).map(() => ({ home: null, away: null, homeScore: null, awayScore: null, penWinner: null })),
+                sf: Array(2).fill(null).map(() => ({ home: null, away: null, homeScore: null, awayScore: null, penWinner: null })),
+                f: { home: null, away: null, homeScore: null, awayScore: null, penWinner: null },
+                third: { home: null, away: null, homeScore: null, awayScore: null, penWinner: null },
+                champion: null,
+                thirdWinner: null
+            };
+            for (let gKey in state.fixtures) {
+                state.fixtures[gKey].forEach(m => { m.homeScore = ''; m.awayScore = ''; });
+            }
+            recalculateEverything();
+            renderGroups();
+            renderWildcardTable();
+            renderKnockouts();
+        }
+
+        // 6. UI ARAYÜZ ÇİZİM VE RENDER FONKSİYONLARI
+        function buildQuickNav() {
+            const nav = document.getElementById('groupQuickNav');
+            nav.innerHTML = '';
+            for (let gKey in state.groups) {
+                let btn = document.createElement('button');
+                btn.className = "bg-rose-950/20 text-rose-400 hover:text-rose-100 hover:bg-rose-900/30 border border-rose-950/40 px-2.5 py-1.5 rounded-lg text-xs font-bold transition";
+                btn.innerText = gKey;
+                btn.onclick = () => scrollToGroup(gKey);
+                nav.appendChild(btn);
+            }
+        }
+
+        function scrollToGroup(gKey) {
+            if (gKey === 'all') {
+                document.querySelectorAll('.group-card').forEach(c => c.classList.remove('hidden'));
+            } else {
+                document.querySelectorAll('.group-card').forEach(c => {
+                    if (c.id === `card-${gKey}`) c.classList.remove('hidden');
+                    else c.classList.add('hidden');
+                });
+            }
+        }
+
+        function renderGroups() {
+            const grid = document.getElementById('groupsGrid');
+            grid.innerHTML = '';
+
+            for (let gKey in state.groups) {
+                const grp = state.groups[gKey];
+                
+                let card = document.createElement('div');
+                card.id = `card-${gKey}`;
+                card.className = "group-card bg-rose-950/5 border border-rose-950/20 rounded-2xl p-5 space-y-6 shadow-sm backdrop-blur-sm";
+
+                let titleHtml = `
+                    <div class="flex justify-between items-center border-b border-rose-950/30 pb-3">
+                        <h2 class="text-base font-black tracking-tight text-rose-300">${grp.name}</h2>
+                        <span class="text-[10px] font-bold px-2 py-0.5 bg-rose-950/40 text-rose-400 rounded border border-rose-900/20">
+                            ${state.predictionMode === 'score' ? 'SKOR MODU' : 'HIZLI SEÇİM (1-X-2)'}
+                        </span>
+                    </div>
+                `;
+
+                let tableHtml = `
+                    <div class="overflow-hidden rounded-xl border border-rose-950/20 bg-rose-950/10">
+                        <table class="w-full text-left border-collapse text-xxs">
+                            <thead>
+                                <tr class="bg-rose-950/20 text-rose-400 font-semibold">
+                                    <th class="p-2.5 pl-3">Takım</th>
+                                    <th class="p-2.5 text-center">O</th>
+                                    <th class="p-2.5 text-center">Av</th>
+                                    <th class="p-2.5 text-center">AG</th>
+                                    <th class="p-2.5 text-center bg-rose-950/40 text-rose-300 font-bold pr-3">P</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-body-${gKey}" class="divide-y divide-rose-950/10 font-medium"></tbody>
+                        </table>
+                    </div>
+                `;
+
+                let fixturesHtml = `<div class="space-y-2.5">`;
+                state.fixtures[gKey].forEach(m => {
+                    let homeTeam = grp.teams.find(t => t.id === m.home);
+                    let awayTeam = grp.teams.find(t => t.id === m.away);
+
+                    fixturesHtml += `
+                        <div class="flex items-center justify-between p-2 rounded-xl bg-rose-950/5 border border-rose-950/10 hover:border-rose-900/30 transition gap-2">
+                            <div class="flex items-center gap-1.5 w-5/12 min-w-0">
+                                <img src="https://flagcdn.com/w40/${homeTeam.flag}.png" class="w-5 h-3.5 object-cover rounded shadow-xs border border-rose-950/10 shrink-0" alt="">
+                                <span class="truncate text-xs font-semibold text-slate-200">${homeTeam.name}</span>
+                            </div>
+                            <div class="w-3/12 flex justify-center items-center">
+                    `;
+
+                    if (state.predictionMode === 'score') {
+                        fixturesHtml += `
+                            <div class="flex items-center gap-1">
+                                <input type="number" min="0" placeholder="-" value="${m.homeScore}" 
+                                    oninput="handleScoreChange('${gKey}', '${m.id}', 'home', this.value)"
+                                    class="w-8 h-8 text-center bg-rose-950/40 text-xs font-bold rounded-lg border border-rose-900/30 focus:border-rose-500 focus:outline-none text-slate-100 p-0" />
+                                <span class="text-rose-900 text-xxs font-bold">:</span>
+                                <input type="number" min="0" placeholder="-" value="${m.awayScore}" 
+                                    oninput="handleScoreChange('${gKey}', '${m.id}', 'away', this.value)"
+                                    class="w-8 h-8 text-center bg-rose-950/40 text-xs font-bold rounded-lg border border-rose-900/30 focus:border-rose-500 focus:outline-none text-slate-100 p-0" />
+                            </div>
+                        `;
+                    } else {
+                        let active1 = (m.homeScore !== '' && m.homeScore > m.awayScore) ? 'bg-rose-700 text-white font-black shadow' : 'bg-[#15060b] text-rose-400/60 hover:text-rose-200';
+                        let activeX = (m.homeScore !== '' && m.homeScore === m.awayScore) ? 'bg-amber-500 text-slate-950 font-black shadow' : 'bg-[#15060b] text-rose-400/60 hover:text-rose-200';
+                        let active2 = (m.awayScore !== '' && m.awayScore > m.homeScore) ? 'bg-rose-700 text-white font-black shadow' : 'bg-[#15060b] text-rose-400/60 hover:text-rose-200';
+
+                        fixturesHtml += `
+                            <div class="flex items-center gap-0.5">
+                                <button onclick="handleWinnerSelect('${gKey}', '${m.id}', '1')" class="w-7 h-7 text-center text-xxs rounded transition font-bold ${active1}">1</button>
+                                <button onclick="handleWinnerSelect('${gKey}', '${m.id}', 'X')" class="w-7 h-7 text-center text-xxs rounded transition font-bold ${activeX}">X</button>
+                                <button onclick="handleWinnerSelect('${gKey}', '${m.id}', '2')" class="w-7 h-7 text-center text-xxs rounded transition font-bold ${active2}">2</button>
+                            </div>
+                        `;
+                    }
+
+                    fixturesHtml += `
+                            </div>
+                            <div class="flex items-center gap-1.5 w-5/12 justify-end min-w-0 text-right">
+                                <span class="truncate text-xs font-semibold text-slate-200">${awayTeam.name}</span>
+                                <img src="https://flagcdn.com/w40/${awayTeam.flag}.png" class="w-5 h-3.5 object-cover rounded shadow-xs border border-rose-950/10 shrink-0" alt="">
+                            </div>
+                        </div>
+                    `;
+                });
+                fixturesHtml += `</div>`;
+
+                card.innerHTML = titleHtml + tableHtml + fixturesHtml;
+                grid.appendChild(card);
+            }
+
+            renderGroupTablesOnly();
+        }
+
+        function renderGroupTablesOnly() {
+            for (let gKey in state.standings) {
+                const tbody = document.getElementById(`table-body-${gKey}`);
+                if (!tbody) continue;
+                tbody.innerHTML = '';
+
+                state.standings[gKey].forEach((team, idx) => {
+                    let rowBg = "";
+                    if (idx === 0 || idx === 1) rowBg = "bg-rose-950/10 text-rose-400";
+                    if (idx === 2) rowBg = "bg-amber-950/10 text-amber-400";
+
+                    let tr = document.createElement('tr');
+                    tr.className = `border-b border-rose-950/10 hover:bg-rose-950/10 transition ${rowBg}`;
+                    tr.innerHTML = `
+                        <td class="p-2.5 pl-3 flex items-center gap-1.5 truncate max-w-[140px]">
+                            <span class="text-rose-900 font-mono w-3">${idx + 1}</span>
+                            <img src="https://flagcdn.com/w40/${team.flag}.png" class="w-5 h-3.5 object-cover rounded shadow-xs border border-rose-950/10" alt="">
+                            <span class="font-semibold truncate">${team.name}</span>
+                        </td>
+                        <td class="p-2.5 text-center text-slate-400">${team.mp}</td>
+                        <td class="p-2.5 text-center font-mono">${team.gd > 0 ? '+' + team.gd : team.gd}</td>
+                        <td class="p-2.5 text-center text-slate-400">${team.gs}</td>
+                        <td class="p-2.5 text-center font-bold bg-rose-950/20 text-rose-200 pr-3">${team.p}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+
+        function renderWildcardTable() {
+            const tbody = document.getElementById('wildcardTableBody');
+            tbody.innerHTML = '';
+
+            const advancedWildcards = state.wildcards.slice(0, 8).map(w => w.id);
+
+            state.wildcards.forEach((t, idx) => {
+                let isPassed = advancedWildcards.includes(t.id) && t.mp > 0;
+                let statusBadge = isPassed 
+                    ? `<span class="bg-rose-700/10 text-rose-400 border border-rose-700/20 px-1.5 py-0.5 rounded text-xxs font-bold">L32 KOTASI</span>`
+                    : `<span class="bg-rose-950/20 text-rose-600 border border-rose-950/40 px-1.5 py-0.5 rounded text-xxs font-bold">ELENDİ</span>`;
+
+                let tr = document.createElement('tr');
+                tr.className = `border-b border-rose-950/20 hover:bg-rose-950/10 transition ${isPassed ? 'bg-rose-950/10 text-rose-300' : 'text-slate-400'}`;
+                tr.innerHTML = `
+                    <td class="p-3 pl-4 font-mono text-rose-800">${idx + 1}</td>
+                    <td class="p-3 font-bold text-rose-500">${t.group}</td>
+                    <td class="p-3 flex items-center gap-1.5">
+                        <img src="https://flagcdn.com/w40/${t.flag}.png" class="w-5 h-3.5 object-cover rounded shadow-xs border border-rose-950/10" alt="">
+                        <span class="font-bold">${t.name}</span>
+                    </td>
+                    <td class="p-3 text-center">${t.mp}</td>
+                    <td class="p-3 text-center font-black text-rose-200">${t.p}</td>
+                    <td class="p-3 text-center font-mono">${t.gd > 0 ? '+' + t.gd : t.gd}</td>
+                    <td class="p-3 text-center">${t.gs}</td>
+                    <td class="p-3 text-right pr-4">${statusBadge}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // MAÇLARIN HTML YAPISINI OLUŞTURUR (Emoji yerine FlagCDN PNG entegrasyonuyla)
+        function buildSingleMatchHtml(stage, m, idx) {
+            let hName = m.home ? m.home.name : `-- `;
+            let aName = m.away ? m.away.name : `--`;
+            
+            let hFlagImg = m.home 
+                ? `<img src="https://flagcdn.com/w40/${m.home.flag}.png" class="w-5 h-3.5 object-cover rounded shadow-xs border border-rose-950/10 shrink-0" alt="">` 
+                : `<span class="text-sm">🏳️</span>`;
+            let aFlagImg = m.away 
+                ? `<img src="https://flagcdn.com/w40/${m.away.flag}.png" class="w-5 h-3.5 object-cover rounded shadow-xs border border-rose-950/10 shrink-0" alt="">` 
+                : `<span class="text-sm">🏳️</span>`;
+            
+            let hScoreVal = m.homeScore !== null ? m.homeScore : '';
+            let aScoreVal = m.awayScore !== null ? m.awayScore : '';
+
+            let isHomeWinner = false;
+            let isAwayWinner = false;
+            if(m.homeScore !== null && m.awayScore !== null) {
+                if(m.homeScore > m.awayScore) isHomeWinner = true;
+                else if(m.awayScore > m.homeScore) isAwayWinner = true;
+                else {
+                    if(m.penWinner === 'home') isHomeWinner = true;
+                    if(m.penWinner === 'away') isAwayWinner = true;
+                }
+            }
+
+            let matchIdText = `${stage.toUpperCase()} Maç ${idx + 1}`;
+            if (stage === 'third') matchIdText = `3.lük Mücadelesi`;
+            if (stage === 'f') matchIdText = `Büyük Final`;
+
+            let html = `
+                <div class="bg-[#120408] border border-rose-950/50 rounded-xl overflow-hidden shadow-md">
+                    <div class="bg-[#1a070c] px-3 py-1.5 text-[10px] text-rose-400/50 font-mono border-b border-rose-950/40 flex justify-between">
+                        <span>${matchIdText}</span>
+                        ${m.homeScore !== null && m.homeScore === m.awayScore && m.homeScore !== '' ? '<span class="text-amber-500 font-bold">PENALTILAR</span>' : ''}
+                    </div>
+                    
+                    <div class="p-2 space-y-1 relative">
+                        <!-- Ev Sahibi -->
+                        <div onclick="selectKnockoutWinnerDirect('${stage}', ${idx}, 'home')" 
+                            class="flex items-center justify-between p-1.5 rounded-lg transition cursor-pointer ${isHomeWinner ? 'bg-rose-900/20 border border-rose-700/40 text-rose-300' : 'hover:bg-rose-950/20 text-slate-300'}">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${hFlagImg}
+                                <span class="text-xs font-semibold truncate">${hName}</span>
+                                ${m.homeScore !== null && m.homeScore === m.awayScore && m.penWinner === 'home' ? '<span class="text-[9px] px-1 bg-amber-500 text-slate-950 font-black rounded ml-1">P</span>' : ''}
+                            </div>
+            `;
+
+            if (state.predictionMode === 'score' && m.home && m.away) {
+                html += `
+                    <input type="number" min="0" placeholder="-" value="${hScoreVal}" 
+                        onclick="event.stopPropagation()"
+                        oninput="handleKnockoutScoreChange('${stage}', ${idx}, 'home', this.value)"
+                        class="w-8 h-7 text-center bg-rose-950/60 text-xs font-bold rounded border border-rose-900/30 focus:border-rose-500 focus:outline-none text-slate-100 p-0" />
+                `;
+            }
+
+            html += `
+                        </div>
+
+                        <!-- Deplasman -->
+                        <div onclick="selectKnockoutWinnerDirect('${stage}', ${idx}, 'away')" 
+                            class="flex items-center justify-between p-1.5 rounded-lg transition cursor-pointer ${isAwayWinner ? 'bg-rose-900/20 border border-rose-700/40 text-rose-300' : 'hover:bg-rose-950/20 text-slate-300'}">
+                            <div class="flex items-center gap-2 min-w-0">
+                                ${aFlagImg}
+                                <span class="text-xs font-semibold truncate">${aName}</span>
+                                ${m.homeScore !== null && m.homeScore === m.awayScore && m.penWinner === 'away' ? '<span class="text-[9px] px-1 bg-amber-500 text-slate-950 font-black rounded ml-1">P</span>' : ''}
+                            </div>
+            `;
+
+            if (state.predictionMode === 'score' && m.home && m.away) {
+                html += `
+                    <input type="number" min="0" placeholder="-" value="${aScoreVal}" 
+                        onclick="event.stopPropagation()"
+                        oninput="handleKnockoutScoreChange('${stage}', ${idx}, 'away', this.value)"
+                        class="w-8 h-7 text-center bg-rose-950/60 text-xs font-bold rounded border border-rose-900/30 focus:border-rose-500 focus:outline-none text-slate-100 p-0" />
+                `;
+            }
+
+            html += `
+                        </div>
+                    </div>
+                </div>
+            `;
+            return html;
+        }
+
+        // SİMETRİK RENDER MOTORU (KOLON KOLON EŞLEŞTİRME)
+        function renderKnockouts() {
+            const k = state.knockouts;
+
+            // 1. SON 32 SOL (0-7) ve SAĞ (8-15)
+            let r32LeftHtml = '';
+            for(let i=0; i<8; i++) r32LeftHtml += buildSingleMatchHtml('r32', k.r32[i], i);
+            document.getElementById('r32Left').innerHTML = r32LeftHtml;
+
+            let r32RightHtml = '';
+            for(let i=8; i<16; i++) r32RightHtml += buildSingleMatchHtml('r32', k.r32[i], i);
+            document.getElementById('r32Right').innerHTML = r32RightHtml;
+
+            // 2. SON 16 SOL (0-3) ve SAĞ (4-7)
+            let r16LeftHtml = '';
+            for(let i=0; i<4; i++) r16LeftHtml += buildSingleMatchHtml('r16', k.r16[i], i);
+            document.getElementById('r16Left').innerHTML = r16LeftHtml;
+
+            let r16RightHtml = '';
+            for(let i=4; i<8; i++) r16RightHtml += buildSingleMatchHtml('r16', k.r16[i], i);
+            document.getElementById('r16Right').innerHTML = r16RightHtml;
+
+            // 3. ÇEYREK FİNAL SOL (0-1) ve SAĞ (2-3)
+            let qfLeftHtml = '';
+            for(let i=0; i<2; i++) qfLeftHtml += buildSingleMatchHtml('qf', k.qf[i], i);
+            document.getElementById('qfLeft').innerHTML = qfLeftHtml;
+
+            let qfRightHtml = '';
+            for(let i=2; i<4; i++) qfRightHtml += buildSingleMatchHtml('qf', k.qf[i], i);
+            document.getElementById('qfRight').innerHTML = qfRightHtml;
+
+            // 4. YARI FİNAL SOL (0) ve SAĞ (1)
+            document.getElementById('sfLeft').innerHTML = buildSingleMatchHtml('sf', k.sf[0], 0);
+            document.getElementById('sfRight').innerHTML = buildSingleMatchHtml('sf', k.sf[1], 1);
+
+            // 5. MERKEZ SÜTUN: FİNAL & 3.LÜK
+            document.getElementById('finalMatch').innerHTML = buildSingleMatchHtml('f', k.f, 0);
+            document.getElementById('thirdMatch').innerHTML = buildSingleMatchHtml('third', k.third, 0);
+        }
+
+        // SEKMELER ARASI GEÇİŞ
+        function switchTab(tabName) {
+            const tabs = ['groups', 'wildcards', 'bracket'];
+            tabs.forEach(t => {
+                document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}`).classList.add('hidden');
+                document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`).className = "px-4 py-2.5 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition whitespace-nowrap";
+            });
+
+            document.getElementById(`tab${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`).classList.remove('hidden');
+            document.getElementById(`tabBtn${tabName.charAt(0).toUpperCase() + tabName.slice(1)}`).className = "px-4 py-2.5 text-sm font-bold border-b-2 border-rose-600 text-rose-400 transition whitespace-nowrap";
+
+            if(tabName === 'groups') renderGroups();
+            if(tabName === 'wildcards') renderWildcardTable();
+            if(tabName === 'bracket') renderKnockouts();
+        }
+
+        // SİSTEMİ BAŞLAT
+        window.onload = initApp;
+    </script>
+</body>
+</html>
